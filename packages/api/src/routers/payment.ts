@@ -288,6 +288,9 @@ export const paymentsRouter = router({
         markedUnpaidBy: ctx.user.email,
         markedUnpaidAt: new Date().toISOString(),
         ...(reason ? { markedUnpaidReason: reason } : {}),
+        // Reverting voids every collected chunk; a stale log would otherwise
+        // count toward the next mark-paid.
+        partialPaymentLog: [],
       };
 
       const [updated] = await db
@@ -296,6 +299,9 @@ export const paymentsRouter = router({
           paymentStatus: "unpaid",
           paymentMethod: null,
           paidDate: null,
+          // Without this the row stays "unpaid" with amountPaid = amount, so the
+          // remaining balance is 0 and it can never be marked paid again.
+          amountPaid: 0,
           metaData,
         })
         .where(
