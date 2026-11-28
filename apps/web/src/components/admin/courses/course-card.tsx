@@ -5,6 +5,7 @@ import { Pencil, Trash2 } from "lucide-react";
 
 type CourseCardProps = {
   course: { id: number; name: string; description: string };
+  levelNames: string[];
   index: number;
   onEdit: () => void;
   onDelete: () => void;
@@ -13,6 +14,7 @@ type CourseCardProps = {
 
 export function CourseCard({
   course,
+  levelNames,
   index,
   onEdit,
   onDelete,
@@ -59,6 +61,28 @@ export function CourseCard({
       <p className="line-clamp-4 text-xs leading-relaxed text-muted-foreground">
         {course.description}
       </p>
+
+      <div className="mt-auto flex flex-col gap-1.5 border-t border-border pt-3">
+        <p className="text-xs font-medium text-muted-foreground">Levels</p>
+        {levelNames.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {canManage
+              ? "No levels linked. Link them on the Levels page."
+              : "No levels yet."}
+          </p>
+        ) : (
+          <ul aria-label="Levels" className="flex flex-wrap gap-1.5">
+            {levelNames.map((name) => (
+              <li
+                className="rounded-md bg-muted px-2 py-0.5 text-xs text-foreground"
+                key={name}
+              >
+                {name}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </article>
   );
 }

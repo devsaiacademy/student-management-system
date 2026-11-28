@@ -18,14 +18,22 @@ type Course = {
   description: string;
 };
 
+type Level = {
+  id: number;
+  name: string;
+  courseIds: number[];
+};
+
 type CoursesManagerProps = {
   callerRole: UserRole;
   initialCourses: Course[];
+  initialLevels: Level[];
 };
 
 export function CoursesManager({
   callerRole,
   initialCourses,
+  initialLevels,
 }: CoursesManagerProps) {
   const queryClient = useQueryClient();
   // Only admin and super_admin can mutate courses. Staff (and any other
@@ -43,9 +51,27 @@ export function CoursesManager({
   });
   const courses = coursesQuery.data ?? initialCourses;
 
+  const levelsQuery = useQuery({
+    ...trpc.levels.list.queryOptions(),
+    initialData: initialLevels,
+  });
+  // Level names per course, in the levels' own order (list is pre-sorted).
+  const levelNamesByCourse = new Map<number, string[]>();
+  for (const level of levelsQuery.data ?? initialLevels) {
+    for (const courseId of level.courseIds) {
+      const names = levelNamesByCourse.get(courseId) ?? [];
+      names.push(level.name);
+      levelNamesByCourse.set(courseId, names);
+    }
+  }
+
   const invalidate = () => {
     void queryClient.invalidateQueries({
       queryKey: trpc.courses.list.queryOptions().queryKey,
+    });
+    // Deleting a course drops its level links.
+    void queryClient.invalidateQueries({
+      queryKey: trpc.levels.pathKey(),
     });
   };
 
@@ -76,6 +102,7 @@ export function CoursesManager({
                 course={course}
                 index={index}
                 key={course.id}
+                levelNames={levelNamesByCourse.get(course.id) ?? []}
                 onDelete={() => setDeleting(course)}
                 onEdit={() => setEditing(course)}
               />

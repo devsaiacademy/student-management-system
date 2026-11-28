@@ -11,7 +11,16 @@ export default async function CoursesPage() {
     redirect("/login?role=parent");
   }
 
-  const courses = await trpc.courses.list();
+  const [courses, levels] = await Promise.all([
+    trpc.courses.list(),
+    trpc.levels.list(),
+  ]);
 
-  return <CoursesManager callerRole={profile.role} initialCourses={courses} />;
+  return (
+    <CoursesManager
+      callerRole={profile.role}
+      initialCourses={courses}
+      initialLevels={levels}
+    />
+  );
 }
