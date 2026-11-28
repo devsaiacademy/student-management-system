@@ -123,6 +123,7 @@ export const paymentsRouter = router({
           paymentType: payments.paymentType,
           emiNumber: payments.emiNumber,
           dueDate: payments.dueDate,
+          paidDate: payments.paidDate,
           paymentStatus: payments.paymentStatus,
           paymentMethod: payments.paymentMethod,
           metaData: payments.metaData,

@@ -22,6 +22,7 @@ export type Payment = {
   id: number;
   course: string;
   dueDate: string;
+  paidDate: string | null;
   amount: number;
   amountPaid: number;
   partialPaymentEnabled: boolean;
@@ -171,6 +172,24 @@ export function getInstallmentLabel(payment: Payment, total: number) {
     : `${payment.description || "Full payment "}`;
 }
 
+// The description is already the row label for one-off tuition rows, so only
+// show it separately when it adds something.
+function extraDescription(payment: Payment, label: string) {
+  const description = payment.description?.trim();
+  return description && description !== label.trim() ? description : null;
+}
+
+function PaidOn({ paidDate }: { paidDate: string | null }) {
+  if (!paidDate) {
+    return null;
+  }
+  return (
+    <span className="text-xs text-emerald-700">
+      Paid on {formatDate(paidDate)}
+    </span>
+  );
+}
+
 type PaymentActionsProps = {
   payment: Payment;
   totalAmount: number;
@@ -245,6 +264,7 @@ function MobileRow(props: PaymentActionsProps & { showDetails: boolean }) {
     showDetails,
   } = props;
   const penalty = payment.metaData?.penalty ?? 0;
+  const description = extraDescription(payment, label);
   const [open, setOpen] = useState(false);
   return (
     <div className="border-b border-border bg-white p-4 last:border-b-0">
@@ -261,6 +281,10 @@ function MobileRow(props: PaymentActionsProps & { showDetails: boolean }) {
               ? formatCurrency(totalAmount - payment.amountPaid)
               : formatCurrency(totalAmount)}
           </span>
+          {showDetails && description && (
+            <span className="text-xs text-muted-foreground">{description}</span>
+          )}
+          {showDetails && isPaid && <PaidOn paidDate={payment.paidDate} />}
           {showDetails && payment.amountPaid > 0 && !isPaid && (
             <span className="text-xs font-medium text-amber-700">
               {formatCurrency(payment.amountPaid)} paid of{" "}
@@ -469,17 +493,30 @@ export function StudentPayment({ isAdmin, studentId }: StudentPaymentProps) {
             const label = getInstallmentLabel(payment, installmentTotal);
             const penalty = payment.metaData?.penalty ?? 0;
             const totalAmount = payment.amount + penalty;
+            const description = extraDescription(payment, label);
 
             return (
               <div key={payment.id}>
                 <div className="hidden border-b border-border bg-white last:border-b-0 hover:bg-muted/30 md:block">
                   <div className={cn(ROW_GRID, "py-4")}>
-                    <span className="text-sm font-medium text-foreground">
-                      {label}
-                    </span>
-                    <span className="text-sm text-foreground">
-                      {formatDate(payment.dueDate)}
-                    </span>
+                    <div className="flex min-w-0 flex-col items-start">
+                      <span className="text-sm font-medium text-foreground">
+                        {label}
+                      </span>
+                      {showDetails && description && (
+                        <span className="text-xs text-muted-foreground">
+                          {description}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-col items-start">
+                      <span className="text-sm text-foreground">
+                        {formatDate(payment.dueDate)}
+                      </span>
+                      {showDetails && isPaid && (
+                        <PaidOn paidDate={payment.paidDate} />
+                      )}
+                    </div>
                     <StatusCell
                       notifiedAt={payment.metaData?.overdueNotifiedAt ?? null}
                       partialAllowed={payment.partialPaymentEnabled}
