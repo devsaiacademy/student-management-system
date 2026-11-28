@@ -183,6 +183,13 @@
       "when": 1795826431100,
       "tag": "0025_add_component_fee_type",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795900919897,
+      "tag": "0026_add_levels_table",
+      "breakpoints": true
     }
   ]
 }

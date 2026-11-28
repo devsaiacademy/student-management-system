@@ -1,7 +1,6 @@
 import {
   DURATIONS,
   EMI_MONTHS_OPTIONS,
-  LEVELS,
   PAYMENT_PLANS,
   REACHED_US_BY_OPTIONS,
   STUDENT_STATUSES,
@@ -76,7 +75,9 @@ const studentFields = {
   // `trpc.courses.list`.
   course: z.string().trim().min(1).max(100),
   duration: z.enum(DURATIONS),
-  level: z.enum(LEVELS),
+  // Level name from the `levels` table, checked against the course's linked
+  // levels at mutation time.
+  level: z.string().trim().min(1).max(50),
   // The dropdown is populated dynamically from user_profiles (workers).
   // Validated only as a non-empty string; the DB column is varchar(100).
   closedBy: z.string().trim().min(1).max(100),

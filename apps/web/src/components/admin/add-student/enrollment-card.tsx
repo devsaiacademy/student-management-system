@@ -3,7 +3,6 @@ import {
   DURATIONS,
   EMI_MONTHS_OPTIONS,
   REACHED_US_BY_OPTIONS,
-  LEVELS,
 } from "@student-management-system/db/schema/constants";
 import {
   Card,
@@ -27,7 +26,8 @@ import {
   SelectValue,
 } from "@student-management-system/ui/components/select";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useWatch } from "react-hook-form";
 import type { UseFormReturn } from "react-hook-form";
 import { toCurrency } from "to-words/en-IN";
 
@@ -69,6 +69,8 @@ export function EnrollmentCard({
   const coursesQuery = useQuery(trpc.courses.list.queryOptions());
   const courseOptions = (coursesQuery.data ?? []).map((c) => c.name);
 
+  const { levelOptions, levelHint, levelDisabled } = useCourseLevels(form);
+
   return (
     <Card
       className="animate-in fade-in slide-in-from-bottom-3 rounded-[12px] transition-shadow duration-200 hover:shadow-sm"
@@ -103,7 +105,9 @@ export function EnrollmentCard({
               name="level"
               label="Level"
               placeholder="Select a Level"
-              options={LEVELS}
+              options={levelOptions}
+              disabled={levelDisabled}
+              hint={levelHint}
             />
             <LabeledSelect
               control={form.control}
@@ -235,6 +239,57 @@ export function EnrollmentCard({
       </CardContent>
     </Card>
   );
+}
+
+// Level options are the levels linked to the selected course on
+// /admin/levels. Switching course clears a level the new course doesn't
+// offer. On edit, the student's saved level stays selectable even if it was
+// unlinked later, so the form can still be saved unchanged.
+function useCourseLevels(form: UseFormReturn<CreateStudentInput>) {
+  // useWatch (not form.watch): the React Compiler memoizes this card, so only
+  // a real subscription re-renders it when the course changes.
+  const course = useWatch({ control: form.control, name: "course" }) ?? "";
+  const level = useWatch({ control: form.control, name: "level" }) ?? "";
+  const savedLevel = useRef(form.getValues("level"));
+  const savedCourse = useRef(form.getValues("course"));
+
+  const levelsQuery = useQuery({
+    ...trpc.levels.forCourse.queryOptions({ course }),
+    enabled: course.length > 0,
+  });
+  const offered = levelsQuery.data ?? [];
+
+  const keepSaved =
+    savedLevel.current !== "" &&
+    course === savedCourse.current &&
+    !offered.includes(savedLevel.current);
+  const levelOptions = keepSaved ? [...offered, savedLevel.current] : offered;
+
+  useEffect(() => {
+    if (!levelsQuery.data || level === "") {
+      return;
+    }
+    const stillValid =
+      levelsQuery.data.includes(level) ||
+      (course === savedCourse.current && level === savedLevel.current);
+    if (!stillValid) {
+      form.setValue("level", "", { shouldValidate: false });
+    }
+  }, [course, form, level, levelsQuery.data]);
+
+  let levelHint: string | undefined;
+  if (course === "") {
+    levelHint = "Pick a course first";
+  } else if (levelsQuery.isSuccess && levelOptions.length === 0) {
+    levelHint =
+      "No levels linked to this course. Link them on the Levels page.";
+  }
+
+  return {
+    levelOptions,
+    levelHint,
+    levelDisabled: course === "" || levelOptions.length === 0,
+  };
 }
 
 function KitCostField({

@@ -12,7 +12,7 @@ import {
   check,
 } from "drizzle-orm/pg-core";
 
-import { levelEnum, paymentPlanEnum } from "./enums";
+import { paymentPlanEnum } from "./enums";
 import { students } from "./students";
 
 export const enrollments = pgTable(
@@ -23,7 +23,8 @@ export const enrollments = pgTable(
     studentId: integer("student_id").notNull(),
 
     course: varchar("course", { length: 100 }).notNull(),
-    level: levelEnum("level").notNull(),
+    // Level name from the `levels` table (stored by name, like `course`).
+    level: varchar("level", { length: 50 }).notNull(),
     duration: varchar("duration", { length: 50 }).notNull(),
     closedBy: varchar("closed_by", { length: 100 }).notNull(),
 

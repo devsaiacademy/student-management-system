@@ -48,7 +48,8 @@ const defaultValues: CreateStudentInput = {
   studentStatus: "active",
   course: "",
   duration: "3 months",
-  level: "Level 1",
+  // Chosen after the course: the options are the course's linked levels.
+  level: "",
   closedBy: "",
   totalFees: "" as unknown as number,
   initialPayment: undefined,

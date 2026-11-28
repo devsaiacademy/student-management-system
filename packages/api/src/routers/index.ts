@@ -2,6 +2,7 @@ import { publicProcedure, router } from "../index";
 import { authRouter } from "./auth";
 import { coursesRouter } from "./courses";
 import { enrollmentRouter } from "./enrollment";
+import { levelsRouter } from "./levels";
 import { paymentsRouter } from "./payment";
 import { razorpayRouter } from "./razorpay";
 import { reportsRouter } from "./reports";
@@ -17,6 +18,7 @@ export const appRouter = router({
   reports: reportsRouter,
   users: usersRouter,
   courses: coursesRouter,
+  levels: levelsRouter,
   healthCheck: publicProcedure.query(() => "OK"),
 });
 

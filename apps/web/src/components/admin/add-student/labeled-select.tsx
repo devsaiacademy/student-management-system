@@ -21,12 +21,16 @@ export function LabeledSelect<Name extends FieldPath<CreateStudentInput>>({
   label,
   placeholder,
   options,
+  disabled = false,
+  hint,
 }: {
   control: Control<CreateStudentInput>;
   name: Name;
   label: string;
   placeholder: string;
   options: readonly string[];
+  disabled?: boolean;
+  hint?: string;
 }) {
   return (
     <FormField
@@ -38,6 +42,7 @@ export function LabeledSelect<Name extends FieldPath<CreateStudentInput>>({
           <div>
             <FormControl>
               <Select
+                disabled={disabled}
                 value={(field.value as string) ?? ""}
                 onValueChange={field.onChange}
               >
@@ -57,6 +62,9 @@ export function LabeledSelect<Name extends FieldPath<CreateStudentInput>>({
               </Select>
             </FormControl>
             <FormMessage className="mt-1" />
+            {hint ? (
+              <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+            ) : null}
           </div>
         </FormItem>
       )}

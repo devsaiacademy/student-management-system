@@ -21,6 +21,7 @@ import {
   BookOpen,
   CreditCard,
   FileBarChart,
+  Layers,
   LogOut,
   UserPlus,
   Users,
@@ -53,6 +54,7 @@ const navItems: NavItem[] = [
     icon: TeachersIcon,
     rolesAllowed: ["admin", "super_admin"],
   },
+  { label: "Levels", href: "/admin/levels", icon: Layers },
 ];
 
 type AdminSidebarProps = {

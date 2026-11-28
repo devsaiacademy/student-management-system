@@ -4,6 +4,7 @@ import { Pool } from "pg";
 
 import * as coursesSchema from "./schema/courses";
 import * as enrollmentSchema from "./schema/enrollment";
+import * as levelsSchema from "./schema/levels";
 import * as paymentSchema from "./schema/payment";
 import * as razorpayOrderSchema from "./schema/razorpay-order";
 import * as studentProgressSchema from "./schema/student-progress";
@@ -18,6 +19,7 @@ const schema = {
   ...studentProgressSchema,
   ...userProfilesSchema,
   ...coursesSchema,
+  ...levelsSchema,
 };
 
 declare global {

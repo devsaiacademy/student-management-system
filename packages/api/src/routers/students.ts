@@ -5,6 +5,10 @@ import {
 } from "@student-management-system/db/schema/constants";
 import { courses } from "@student-management-system/db/schema/courses";
 import { enrollments } from "@student-management-system/db/schema/enrollment";
+import {
+  courseLevels,
+  levels,
+} from "@student-management-system/db/schema/levels";
 import { payments } from "@student-management-system/db/schema/payment";
 import { students } from "@student-management-system/db/schema/students";
 import { TRPCError } from "@trpc/server";
@@ -36,6 +40,43 @@ import {
 import { createStudentSchema, updateStudentSchema } from "../schemas/student";
 
 const LIMIT = 10;
+
+// New enrollments may only use a level the chosen course offers (linked on
+// /admin/levels).
+async function assertLevelOffered(
+  courseId: number,
+  courseName: string,
+  level: string
+) {
+  const [link] = await db
+    .select({ levelId: levels.id })
+    .from(levels)
+    .innerJoin(courseLevels, eq(courseLevels.levelId, levels.id))
+    .where(and(eq(levels.name, level), eq(courseLevels.courseId, courseId)))
+    .limit(1);
+  if (!link) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Level "${level}" is not offered for ${courseName}. Refresh the page and pick a current level.`,
+    });
+  }
+}
+
+// Edits only require the level to still exist, so an existing student whose
+// level was later unlinked from the course can still be edited.
+async function assertLevelExists(level: string) {
+  const [row] = await db
+    .select({ id: levels.id })
+    .from(levels)
+    .where(eq(levels.name, level))
+    .limit(1);
+  if (!row) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: `Level "${level}" no longer exists. Refresh the page and pick a current level.`,
+    });
+  }
+}
 
 export const studentsRouter = router({
   getAllStudents: protectedProcedure
@@ -266,6 +307,7 @@ export const studentsRouter = router({
             message: `Course "${input.course}" no longer exists. Refresh the page and pick a current course.`,
           });
         }
+        await assertLevelOffered(courseRow.id, input.course, input.level);
 
         return await db.transaction(async (tx) => {
           // Status is derived from joiningDate: a student without a known
@@ -529,6 +571,7 @@ export const studentsRouter = router({
           message: `Course "${input.course}" no longer exists. Refresh the page and pick a current course.`,
         });
       }
+      await assertLevelExists(input.level);
 
       try {
         return await db.transaction(async (tx) => {
