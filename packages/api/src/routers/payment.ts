@@ -66,30 +66,43 @@ export const paymentsRouter = router({
         })
         .from(payments)
         .innerJoin(students, eq(payments.studentId, students.id)),
+      // Discontinued students get their own bucket; paid / unpaid only count
+      // students who are still enrolled.
       db
         .select({
           paidStudents:
-            sql<number>`coalesce(count(*) filter (where not ${studentStatusSubquery.hasUnpaid}), 0)`.mapWith(
+            sql<number>`coalesce(count(*) filter (where not ${studentStatusSubquery.hasUnpaid} and ${students.studentStatus} <> 'discontinue'), 0)`.mapWith(
               Number
             ),
           unpaidStudents:
-            sql<number>`coalesce(count(*) filter (where ${studentStatusSubquery.hasUnpaid}), 0)`.mapWith(
+            sql<number>`coalesce(count(*) filter (where ${studentStatusSubquery.hasUnpaid} and ${students.studentStatus} <> 'discontinue'), 0)`.mapWith(
+              Number
+            ),
+          discontinuedStudents:
+            sql<number>`coalesce(count(*) filter (where ${students.studentStatus} = 'discontinue'), 0)`.mapWith(
               Number
             ),
         })
-        .from(studentStatusSubquery),
+        .from(studentStatusSubquery)
+        .innerJoin(students, eq(studentStatusSubquery.studentId, students.id)),
     ]);
+
+    const billed = revenueResult[0]?.totalBv ?? 0;
+    const discontinued = revenueResult[0]?.totalDiscontinued ?? 0;
 
     return {
       revenue: {
-        totalBv: revenueResult[0]?.totalBv ?? 0,
+        // Business value excludes what discontinued students will never pay,
+        // so Total BV = Total CR + Pending.
+        totalBv: billed - discontinued,
         totalCr: revenueResult[0]?.totalCr ?? 0,
         totalPending: revenueResult[0]?.totalPending ?? 0,
-        totalDiscontinued: revenueResult[0]?.totalDiscontinued ?? 0,
+        totalDiscontinued: discontinued,
       },
       studentCounts: {
         paid: studentCountResult[0]?.paidStudents ?? 0,
         unpaid: studentCountResult[0]?.unpaidStudents ?? 0,
+        discontinued: studentCountResult[0]?.discontinuedStudents ?? 0,
       },
     };
   }),

@@ -28,13 +28,27 @@ type PaymentOverview = {
   studentCounts: {
     paid: number;
     unpaid: number;
+    discontinued: number;
   };
 };
 
-const REVENUE_COLORS = ["#0769AB", "#22c55e", "#f59e0b", "#ef4444"] as const;
+const DISCONTINUED_COLOR = "#ef4444";
+
+const REVENUE_COLORS = [
+  "#0769AB",
+  "#22c55e",
+  "#f59e0b",
+  DISCONTINUED_COLOR,
+] as const;
 
 function statusFill(name: string) {
-  return name === "Paid" ? STATUS_COLORS.paid : STATUS_COLORS.unpaid;
+  if (name === "Paid") {
+    return STATUS_COLORS.paid;
+  }
+  if (name === "Discontinued") {
+    return DISCONTINUED_COLOR;
+  }
+  return STATUS_COLORS.unpaid;
 }
 
 function formatInr(value: number) {
@@ -48,6 +62,7 @@ export function PaymentCharts({ data }: { data: PaymentOverview }) {
   const statusData = [
     { name: "Paid", count: data.studentCounts.paid },
     { name: "Unpaid", count: data.studentCounts.unpaid },
+    { name: "Discontinued", count: data.studentCounts.discontinued },
   ];
   const totalCount = statusData.reduce((sum, entry) => sum + entry.count, 0);
   const statusPieData = statusData.filter((entry) => entry.count > 0);
@@ -109,7 +124,7 @@ export function PaymentCharts({ data }: { data: PaymentOverview }) {
             />
           </PieChart>
         }
-        subtitle={`Total students: ${totalCount}`}
+        subtitle={`Total students: ${totalCount} · Discontinued: ${data.studentCounts.discontinued}`}
         title="Student payment status"
       />
       <ChartCard
