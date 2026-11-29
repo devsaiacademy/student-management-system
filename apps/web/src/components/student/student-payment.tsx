@@ -167,16 +167,38 @@ export function getInstallmentLabel(payment: Payment, total: number) {
   if (payment.paymentType === "component_fee") {
     return "Component";
   }
-  return payment.emiNumber
-    ? `Payment ${payment.emiNumber} of ${total}`
-    : `${payment.description || "Full payment "}`;
+  if (payment.emiNumber) {
+    return `Payment ${payment.emiNumber} of ${total}`;
+  }
+  if (payment.description === INITIAL_PAYMENT) {
+    return INITIAL_PAYMENT;
+  }
+  return isAdhocTuition(payment) ? "Tuition fee" : "Full payment";
 }
 
-// The description is already the row label for one-off tuition rows, so only
-// show it separately when it adds something.
+const INITIAL_PAYMENT = "Initial Payment";
+
+// A tuition row added by hand ("Add Payment"): not an installment, not the
+// initial deposit, and carrying the admin's own description.
+function isAdhocTuition(payment: Payment) {
+  return (
+    payment.paymentType === "tuition_fee" &&
+    !payment.emiNumber &&
+    payment.description !== INITIAL_PAYMENT &&
+    Boolean(payment.description?.trim())
+  );
+}
+
+// Only show the description separately when it adds something to the label.
 function extraDescription(payment: Payment, label: string) {
   const description = payment.description?.trim();
   return description && description !== label.trim() ? description : null;
+}
+
+// Ad-hoc tuition rows are labelled "Tuition fee", so their description is
+// what tells them apart: always show it. Others only under "Show all info".
+function shouldShowDescription(payment: Payment, showDetails: boolean) {
+  return showDetails || isAdhocTuition(payment);
 }
 
 function PaidOn({ paidDate }: { paidDate: string | null }) {
@@ -281,7 +303,7 @@ function MobileRow(props: PaymentActionsProps & { showDetails: boolean }) {
               ? formatCurrency(totalAmount - payment.amountPaid)
               : formatCurrency(totalAmount)}
           </span>
-          {showDetails && description && (
+          {shouldShowDescription(payment, showDetails) && description && (
             <span className="text-xs text-muted-foreground">{description}</span>
           )}
           {showDetails && isPaid && <PaidOn paidDate={payment.paidDate} />}
@@ -503,11 +525,12 @@ export function StudentPayment({ isAdmin, studentId }: StudentPaymentProps) {
                       <span className="text-sm font-medium text-foreground">
                         {label}
                       </span>
-                      {showDetails && description && (
-                        <span className="text-xs text-muted-foreground">
-                          {description}
-                        </span>
-                      )}
+                      {shouldShowDescription(payment, showDetails) &&
+                        description && (
+                          <span className="text-xs text-muted-foreground">
+                            {description}
+                          </span>
+                        )}
                     </div>
                     <div className="flex flex-col items-start">
                       <span className="text-sm text-foreground">
