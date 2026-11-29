@@ -26,6 +26,9 @@ export type PaymentMetaData = {
   markedUnpaidBy?: string;
   markedUnpaidAt?: string;
   markedUnpaidReason?: string;
+  // Latest admin edit of amount / due date / description.
+  editedBy?: string;
+  editedAt?: string;
   overdueNotifiedAt?: string;
   overdueEmailStatus?: "sent" | "failed";
   overdueWhatsappStatus?: "sent" | "failed" | "skipped";

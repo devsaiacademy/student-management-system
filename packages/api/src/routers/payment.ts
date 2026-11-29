@@ -22,8 +22,11 @@ import {
   studentProcedure,
 } from "../index";
 import { sendOverdueEmail } from "../lib/overdue-payments";
+import { formatDateForPg } from "../lib/payment-schedule";
 
 const studentIdInput = z.object({ studentId: z.number().int().positive() });
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const INITIAL_PAYMENT = "Initial Payment";
 
 export const paymentsRouter = router({
   getPaymentOverview: protectedProcedure.query(async () => {
@@ -330,6 +333,100 @@ export const paymentsRouter = router({
       }
 
       return { id: updated.id };
+    }),
+
+  // Edits a payment row that no money has been collected against (unpaid or
+  // overdue, amountPaid 0). Paid / partially paid rows must be marked unpaid
+  // first so collected money is never re-priced.
+  updatePayment: adminProcedure
+    .input(
+      z.object({
+        paymentId: z.number().int().positive(),
+        amount: z.number().int().positive(),
+        dueDate: z.string().regex(DATE_ONLY, {
+          message: "dueDate must be in YYYY-MM-DD format",
+        }),
+        // Empty clears it (installments fall back to their "EMI n" label).
+        description: z.string().trim().max(255),
+      })
+    )
+    .mutation(async ({ ctx, input }) => {
+      const { paymentId, amount, dueDate } = input;
+      const description = input.description === "" ? null : input.description;
+
+      return db.transaction(async (tx) => {
+        const [row] = await tx
+          .select({
+            paymentStatus: payments.paymentStatus,
+            amountPaid: payments.amountPaid,
+            description: payments.description,
+            metaData: payments.metaData,
+          })
+          .from(payments)
+          .where(eq(payments.id, paymentId))
+          .for("update")
+          .limit(1);
+
+        if (!row) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Payment not found",
+          });
+        }
+
+        const isEditable =
+          (row.paymentStatus === "unpaid" || row.paymentStatus === "overdue") &&
+          row.amountPaid === 0;
+        if (!isEditable) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message:
+              "Only unpaid or overdue payments can be edited. Mark it unpaid first.",
+          });
+        }
+
+        // "Initial Payment" is matched by description elsewhere (joining-date
+        // lock, schedule rebuild), so renaming it would break that logic.
+        if (
+          row.description === INITIAL_PAYMENT &&
+          description !== INITIAL_PAYMENT
+        ) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "The Initial Payment description can't be changed",
+          });
+        }
+
+        // Moving an overdue row to today or later makes it current again. An
+        // unpaid row moved into the past stays unpaid; the overdue job flips
+        // it (and applies penalties / notifications) on its next run.
+        const today = formatDateForPg(new Date());
+        const paymentStatus =
+          row.paymentStatus === "overdue" && dueDate >= today
+            ? "unpaid"
+            : row.paymentStatus;
+
+        const metaData: PaymentMetaData = {
+          ...(row.metaData ?? {}),
+          editedBy: ctx.user.email,
+          editedAt: new Date().toISOString(),
+        };
+
+        const [updated] = await tx
+          .update(payments)
+          .set({ amount, dueDate, description, paymentStatus, metaData })
+          .where(eq(payments.id, paymentId))
+          .returning({ id: payments.id });
+
+        if (!updated) {
+          throw new TRPCError({
+            code: "NOT_FOUND",
+            message: "Payment not found",
+          });
+        }
+
+        return { id: updated.id };
+      });
     }),
 
   createPayment: staffProcedure

@@ -10,18 +10,28 @@ import {
   DropdownMenuTrigger,
 } from "@student-management-system/ui/components/dropdown-menu";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, CheckCircle2, ChevronDown, Coins, XCircle } from "lucide-react";
+import {
+  Bell,
+  CheckCircle2,
+  ChevronDown,
+  Coins,
+  Pencil,
+  XCircle,
+} from "lucide-react";
 import { useState } from "react";
 
 import { notify } from "@/utils/notify";
 import { trpc } from "@/utils/trpc";
 
+import { EditPayment } from "../student/edit-payment";
 import { MarkAsPaid } from "../student/mark-as-paid";
 import { MarkAsUnpaid } from "../student/mark-as-unpaid";
 import { NotifyUserButton } from "../student/notify-user-button";
 
 type PaymentForMenu = {
   id: number;
+  amount: number;
+  description: string | null;
   paymentStatus: string;
   paymentMethod: string | null;
   partialPaymentEnabled: boolean;
@@ -52,6 +62,7 @@ export function PaymentActionsMenu({
   // Dialogs are owned here so they survive when the menu closes on click.
   const [markPaidOpen, setMarkPaidOpen] = useState(false);
   const [markUnpaidOpen, setMarkUnpaidOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   const setPartial = useMutation(
     trpc.razorpay.setPartialEnabled.mutationOptions({
@@ -72,6 +83,11 @@ export function PaymentActionsMenu({
 
   const isPaid = payment.paymentStatus === "paid";
   const canRevert = isPaid && payment.paymentMethod !== "razorpay";
+  // Matches the server rule: only rows with no money collected are editable.
+  const canEdit =
+    (payment.paymentStatus === "unpaid" ||
+      payment.paymentStatus === "overdue") &&
+    payment.amountPaid === 0;
   const paymentForDialogs = {
     id: payment.id,
     label,
@@ -107,6 +123,15 @@ export function PaymentActionsMenu({
                   />
                   Mark Paid
                 </DropdownMenuItem>
+                {canEdit && (
+                  <DropdownMenuItem onClick={() => setEditOpen(true)}>
+                    <Pencil
+                      className="group-hover/dropdown-menu-item:[animation:wiggle_0.5s_ease-in-out]"
+                      color="#2563eb"
+                    />
+                    Edit Payment
+                  </DropdownMenuItem>
+                )}
                 <NotifyUserButton
                   notifiedAt={payment.metaData?.overdueNotifiedAt ?? null}
                   paymentId={payment.id}
@@ -188,6 +213,20 @@ export function PaymentActionsMenu({
           open={markPaidOpen}
           payment={paymentForDialogs}
           renderTrigger={() => null}
+          studentId={studentId}
+        />
+      )}
+      {canEdit && (
+        <EditPayment
+          onOpenChange={setEditOpen}
+          open={editOpen}
+          payment={{
+            id: payment.id,
+            label,
+            amount: payment.amount,
+            dueDate: payment.dueDate,
+            description: payment.description,
+          }}
           studentId={studentId}
         />
       )}
