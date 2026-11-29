@@ -101,10 +101,9 @@ const studentFields = {
   ),
 
   admissionDate: z.coerce.date(),
-  // Optional at student creation. When provided, payment generation runs
-  // inline as part of `createStudent`. When omitted, the student is created
-  // in `pending` status and tuition+kit rows are inserted later via
-  // `enrollment.setJoiningDate`.
+  // Optional in the shared fields so legacy `pending` students (created before
+  // the joining date became mandatory) can still be edited. The create schema
+  // enforces it as required; see `createStudentSchema`.
   joiningDate: z.preprocess(emptyToUndefined, z.coerce.date()).optional(),
   kitProvided: z.boolean(),
   kitCost: z.number().int().min(0).optional(),
@@ -166,9 +165,23 @@ const refineStudent = (data: StudentRefineData, ctx: z.RefinementCtx) => {
 
 // Shared schema for the "Add Student" form. Used by both the client form
 // (zodResolver) and the tRPC mutation, so validation and types stay in sync.
+// The joining date is mandatory when adding a student: `createStudent` then
+// generates the full tuition + kit schedule inline, so fee totals are complete
+// from day one instead of waiting for `enrollment.setJoiningDate`. Enforced
+// here (not by dropping `.optional()`) so the form's input type stays the same
+// for the add and edit forms, which share one `useForm`.
 export const createStudentSchema = z
   .object(studentFields)
-  .superRefine(refineStudent);
+  .superRefine((data, ctx) => {
+    refineStudent(data, ctx);
+    if (!data.joiningDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Joining date is required",
+        path: ["joiningDate"],
+      });
+    }
+  });
 
 // Address is mandatory when ADDING a student, but pre-migration students may
 // have a null/empty address. On EDIT we drop the min-length requirement so an
